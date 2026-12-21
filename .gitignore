@@ -1,0 +1,9 @@
+data/
+Kvasir-SEG/
+*.zip
+*.pth
+*.pt
+__pycache__/
+.venv/
+venv/
+.ipynb_checkpoints/
