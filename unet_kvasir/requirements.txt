@@ -1,5 +1,6 @@
 torch
 torchvision
+segmentation-models-pytorch
 streamlit
 numpy
 opencv-python-headless
