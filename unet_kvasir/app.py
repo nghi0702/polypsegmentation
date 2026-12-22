@@ -75,6 +75,22 @@ def predict(model, image):
     return np.array(mask_img) > 0
 
 
+def calculate_metrics(pred_mask, true_mask):
+    pred = pred_mask.astype(bool)
+    true = true_mask.astype(bool)
+
+    TP = np.logical_and(pred, true).sum()
+    TN = np.logical_and(~pred, ~true).sum()
+    FP = np.logical_and(pred, ~true).sum()
+    FN = np.logical_and(~pred, true).sum()
+
+    accuracy = (TP + TN) / (TP + TN + FP + FN + 1e-8)
+    dice = (2 * TP) / (2 * TP + FP + FN + 1e-8)
+    iou = TP / (TP + FP + FN + 1e-8)
+
+    return accuracy * 100, dice * 100, iou * 100
+
+
 def overlay(image, mask, alpha=0.5):
     img = np.array(image).astype(np.float32)
     img[mask] = (
@@ -93,27 +109,39 @@ if file is not None:
     image = Image.open(file).convert("RGB")
 
     try:
-        model = load_model()
-        mask = predict(model, image)
+        if file:
+            image = Image.open(file).convert("RGB")
+            mask = predict(load_model(), image)
 
-        c1, c2, c3 = st.columns(3)
+            c1, c2, c3 = st.columns(3)
 
-        c1.image(image, caption="Ảnh gốc", use_container_width=True)
-        c2.image(
-            mask.astype(np.uint8) * 255,
-            caption="Mask dự đoán",
-            use_container_width=True
-        )
-        c3.image(
-            overlay(image, mask),
-            caption="Chồng lên ảnh gốc",
-            use_container_width=True
-        )
+            c1.image(image, caption="Ảnh gốc", use_container_width=True)
+            c2.image(mask.astype(np.uint8) * 255, caption="Mask dự đoán", use_container_width=True)
+            c3.image(overlay(image, mask), caption="Chồng lên ảnh gốc", use_container_width=True)
 
-        st.write(
-            f"Vùng được mô hình phân đoạn chiếm "
-            f"khoảng {mask.mean() * 100:.1f}% diện tích ảnh."
-        )
+            st.write(
+                f"Vùng polyp dự đoán chiếm khoảng {mask.mean() * 100:.1f}% diện tích ảnh."
+            )
+
+            st.subheader("Đánh giá kết quả mô hình")
+
+            true_file = st.file_uploader(
+                "Chọn mask Ground Truth tương ứng",
+                type=["png", "jpg", "jpeg"]
+            )
+
+            if true_file:
+                true_mask = Image.open(true_file).convert("L")
+                true_mask = true_mask.resize(image.size, Image.NEAREST)
+                true_mask = np.array(true_mask) > 127
+
+                accuracy, dice, iou = calculate_metrics(mask, true_mask)
+
+                col1, col2, col3 = st.columns(3)
+
+                col1.metric("Accuracy", f"{accuracy:.2f}%")
+                col2.metric("Dice Score", f"{dice:.2f}%")
+                col3.metric("IoU", f"{iou:.2f}%")
 
     except Exception as e:
         st.error(f"Lỗi khi tải hoặc dự đoán mô hình: {e}")
